@@ -12,7 +12,7 @@
 
 ![URL Title Search — search results](preview.png)
 
-URL Title Search is a fast, private, single-file web app for searching a large index of URLs and their page titles. It ships with **522,550 links** from **24 sites** across **39 folders** of the Islamic Fatwa Q&A Corpus, and it can also load your own `url_titles_manifest.json` or folder-level `url_titles.json` files.
+URL Title Search is a fast, private, single-file web app for searching a large index of URLs and their page titles. It ships with **700,897 links** from **25 sites** across **42 folders** of the Islamic Fatwa Q&A Corpus, and it can also load your own `url_titles_manifest.json` or folder-level `url_titles.json` files.
 
 There is no server, no account, no tracking and no upload. The index is built and searched on your device.
 
@@ -22,12 +22,12 @@ There is no server, no account, no tracking and no upload. The index is built an
 
 | Metric | Value |
 | --- | ---: |
-| Links in the manifest | **522,550** |
-| Links with a title | **520,072** |
-| Sites | **24** |
-| Folders | **39** |
-| Manifest generated | 2026-12-16T10:05:28+00:00 |
-| Compressed manifest served by the site | 21.3 MB |
+| Links in the manifest | **700,897** |
+| Links with a title | **695,517** |
+| Sites | **25** |
+| Folders | **42** |
+| Manifest generated | 2026-12-17T09:39:18+00:00 |
+| Compressed manifest served by the site | 30.0 MB |
 
 The live site loads `url_titles_manifest.json.gz` automatically on the first visit. The app unpacks it in the browser, builds the search index in a background worker, and saves a snapshot in IndexedDB. Later visits restore the saved index in about 2 seconds.
 
@@ -85,7 +85,7 @@ Aliases: `domain:` and `host:` for `site:`; `in:`, `inst:` and `collection:` for
 
 ## How it works
 
-1. **First visit:** the app downloads the compressed manifest (21.3 MB), unpacks it, and indexes every link in a Web Worker. Progress is shown with real percentages.
+1. **First visit:** the app downloads the compressed manifest (30.0 MB), unpacks it, and indexes every link in a Web Worker. Progress is shown with real percentages.
 2. **Saved index:** the finished index is stored in IndexedDB. On the next visit the app restores it directly, without parsing the manifest again.
 3. **Search:** queries run in the worker, so typing and scrolling stay smooth even with 500,000+ links.
 4. **Updates:** when a new manifest is published, the app rebuilds the index once and saves a fresh snapshot.
