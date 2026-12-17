@@ -789,6 +789,9 @@ function pushRecord(url, title, folder, source, coll){
 }
 
 function ingestText(text, src){
+  if(/^version https:\/\/git-lfs/.test(text)){
+    throw new Error('This file is a Git LFS pointer, not the manifest. Run git lfs pull or choose the real JSON file.');
+  }
   var data = JSON.parse(text);
   var titles = data && data.titles;
   if(!titles || typeof titles !== 'object'){
@@ -2430,6 +2433,8 @@ function renderAbout(view){
 function openDialog(html){
   var d=$('#dlg'); d.innerHTML=html;
   if(!d.open){ if(typeof d.showModal==='function') d.showModal(); else d.setAttribute('open',''); }
+  var focus=d.querySelector('[autofocus]')||d.querySelector('input,select,button');
+  if(focus) setTimeout(function(){ try{ focus.focus(); }catch(e){} },30);
 }
 function closeDialog(){
   var d=$('#dlg'); if(d.open) d.close(); d.innerHTML='';
@@ -2458,7 +2463,7 @@ function settingsDialog(){
       '<div class="setrow"><div class="t"><b>Theme</b><span>Pick a light or dark look, or follow your system.</span></div><div class="seg">'+modes+'</div></div>'+
       '<div class="setrow"><div class="t"><b>Results per page</b><span>How many links to show on one page.</span></div>'+
         '<select class="select" data-set="pageSize" aria-label="Results per page">'+[10,20,50,100].map(function(n){ return '<option value="'+n+'"'+(st.pageSize===n?' selected':'')+'>'+n+'</option>'; }).join('')+'</select></div>'+
-      sw('autocomplete','Autocomplete','Show suggestions while you type.')+
+      sw('autocomplete','Autocomplete','Show suggestions while you type.',st.autocomplete!==false)+
       sw('history','Search history','Remember searches on this device.',st.history!==false)+
       sw('newTab','Open links in a new tab','Open results without leaving the app.',st.newTab!==false)+
     '</div>'+
