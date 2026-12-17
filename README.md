@@ -23,11 +23,11 @@ There is no server, no account, no tracking and no upload. The index is built an
 | Metric | Value |
 | --- | ---: |
 | Links in the manifest | **700,897** |
-| Links with a title | **695,517** |
+| Links with a title | **700,339** |
 | Sites | **25** |
 | Folders | **42** |
-| Manifest generated | 2026-12-17T09:39:18+00:00 |
-| Compressed manifest served by the site | 30.0 MB |
+| Manifest generated | 2026-12-17T10:24:41+00:00 |
+| Compressed manifest served by the site | 30.1 MB |
 
 The live site loads `url_titles_manifest.json.gz` automatically on the first visit. The app unpacks it in the browser, builds the search index in a background worker, and saves a snapshot in IndexedDB. Later visits restore the saved index in about 2 seconds.
 
@@ -85,7 +85,7 @@ Aliases: `domain:` and `host:` for `site:`; `in:`, `inst:` and `collection:` for
 
 ## How it works
 
-1. **First visit:** the app downloads the compressed manifest (30.0 MB), unpacks it, and indexes every link in a Web Worker. Progress is shown with real percentages.
+1. **First visit:** the app downloads the compressed manifest (30.1 MB), unpacks it, and indexes every link in a Web Worker. Progress is shown with real percentages.
 2. **Saved index:** the finished index is stored in IndexedDB. On the next visit the app restores it directly, without parsing the manifest again.
 3. **Search:** queries run in the worker, so typing and scrolling stay smooth even with 500,000+ links.
 4. **Updates:** when a new manifest is published, the app rebuilds the index once and saves a fresh snapshot.
