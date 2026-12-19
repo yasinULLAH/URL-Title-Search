@@ -495,8 +495,27 @@ mark{background:var(--mark);color:var(--mark-text);border-radius:3px;padding:0 1
   .footer-in{padding:14px 0;gap:8px 14px}
   .saved-item .acts{flex-direction:column}
 }
+/* ===================== Fullscreen & in-app web viewer ===================== */
+.icon-btn.fs-on{color:var(--accent);background:var(--accent-soft)}
+.wv{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;background:var(--bg);animation:fade .18s ease both}
+.wv-bar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;background:var(--surface);border-bottom:1px solid var(--line-soft);box-shadow:var(--shadow-1);min-height:56px}
+.wv-title{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.wv-fav{width:32px;height:32px;flex:none;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:800;font-size:13px;text-transform:uppercase}
+.wv-t{min-width:0;display:flex;flex-direction:column}
+.wv-t b{font-size:13.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wv-t span{font-size:11.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left}
+.wv-acts{display:flex;align-items:center;gap:2px;flex:none}
+.wv-body{position:relative;flex:1;min-height:0;display:flex}
+.wv-frame{flex:1;width:100%;border:0;background:#fff;display:block}
+html[data-theme="dark"] .wv-frame{background:#1e1f20}
+.wv-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line-soft);border-radius:14px;box-shadow:var(--shadow-3);padding:16px 20px;font-size:13px;color:var(--text-2);text-align:center;max-width:min(370px,88vw)}
+.wv-load .i{width:22px;height:22px;color:var(--accent);animation:spin 1.3s linear infinite}
+.wv-load b{color:var(--text);font-size:13.5px}
+.wv-load .wv-note{font-size:11.5px;color:var(--text-3);line-height:1.45}
+.wv-load.done .i{animation:none}
+@media (max-width:760px){.wv-bar{padding-left:10px}.wv-acts [data-mobile-hide]{display:none}.wv-t span{display:none}}
 @media print{
-  .appbar,.tabs,.footer,.dock,.toasts,.reader-top,.reader-actions,.skip,.related{display:none!important}
+  .appbar,.tabs,.footer,.dock,.toasts,.reader-top,.reader-actions,.skip,.related,.wv{display:none!important}
   body{background:#fff;color:#000}
   .reader-card{border:0;box-shadow:none;padding:0}
   a{text-decoration:none;color:#000}
@@ -511,6 +530,7 @@ mark{background:var(--mark);color:var(--mark-text);border-radius:3px;padding:0 1
 <footer id="footer" class="footer"></footer>
 <div id="dock" class="dock" hidden></div>
 <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<div id="web-viewer" class="wv" hidden role="dialog" aria-modal="true" aria-label="Web page viewer"></div>
 <dialog id="dlg" class="dlg"></dialog>
 <script type="text/plain" id="worker-src">
 'use strict';
@@ -1295,7 +1315,9 @@ var ICONS={
   file:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>',
   loader:'<path d="M12 3a9 9 0 1 0 9 9"/>',
   sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
-  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  fullscreen:'<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  fullscreen_exit:'<path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/>'
 };
 function icon(name,cls){ return '<svg class="i '+(cls||'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[name]||ICONS.info)+'</svg>'; }
 
@@ -1418,7 +1440,7 @@ var S={
   summary:{docs:0,empty:0,sourced:0,sites:[],folders:[],colls:[],sources:[],bySource:{}},
   route:{name:'home',params:new URLSearchParams()}, query:'', scope:'all', filters:emptyFilters(),
   sort:'relevance', page:1, results:null, searching:false, searchSeq:0, filterOpen:false,
-  autoTried:false, lastQuery:'', savedQuery:'', exporting:false, selIndex:-1
+  autoTried:false, lastQuery:'', savedQuery:'', exporting:false, selIndex:-1, viewerOpen:false
 };
 function saveSetting(key,value){ S.settings[key]=value; idbPut('kv',{k:'settings',v:S.settings}).catch(function(){}); }
 function themeIcon(){ return icon(document.documentElement.getAttribute('data-theme')==='dark'?'sun':'moon'); }
@@ -1539,6 +1561,7 @@ function navigate(hash,replace){
   else location.hash=hash;
 }
 function renderRoute(){
+  if(S.viewerOpen) closeWebViewer();
   var r=parseHash(); S.route=r; S.selIndex=-1;
   document.body.classList.remove('no-scroll');
   renderAppbar(r);
@@ -1594,6 +1617,7 @@ function renderAppbar(r){
         '<span class="sep" aria-hidden="true"></span>'+
         '<button class="icon-btn" data-act="advanced" title="Advanced search" aria-label="Advanced search" data-desktop>'+icon('sliders')+'</button>'+
         '<button class="icon-btn" data-act="theme" title="Toggle theme" aria-label="Toggle theme" data-desktop>'+icon('moon')+'</button>'+
+        '<button class="icon-btn" data-act="fullscreen" title="Full screen" aria-label="Full screen" data-desktop>'+icon('fullscreen')+'</button>'+
         '<button class="icon-btn" data-act="settings" title="Settings" aria-label="Settings">'+icon('settings')+'</button>'+
       '</div></div>';
     wireSearchboxes(bar);
@@ -1609,6 +1633,7 @@ function renderAppbar(r){
     var themeBtn=bar.querySelector('.appbar-tools [data-act="theme"]');
     if(themeBtn) themeBtn.innerHTML=themeIcon();
   }
+  syncFullscreenUI();
 }
 function renderFooter(){
   var f=$('#footer');
@@ -1703,6 +1728,134 @@ function pathOf(url){
 }
 function isSaved(url){ return S.saved.some(function(s){ return s.url===url; }); }
 function safeHref(u){ try{ var x=new URL(String(u), location.href); if(x.protocol==='http:'||x.protocol==='https:') return String(u); }catch(e){} return '#'; }
+function safeHttpUrl(u){ try{ var x=new URL(String(u), location.href); if(x.protocol==='http:'||x.protocol==='https:') return x.href; }catch(e){} return ''; }
+function webHost(u){ try{ return new URL(u).hostname.replace(/^www\./i,''); }catch(e){ return ''; } }
+
+/* ---------- full screen app ---------- */
+function isAppFullscreen(){
+  return !!(document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement);
+}
+function toggleFullscreen(){
+  if(!isAppFullscreen()){
+    var el=document.documentElement;
+    var req=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+    if(!req){ toast('Full screen is not available in this browser.','error'); return; }
+    try{
+      var p=req.call(el);
+      if(p&&p.catch) p.catch(function(){ toast('The browser blocked full screen.','error'); });
+    }catch(e){ toast('Full screen is not available.','error'); }
+  } else {
+    var ex=document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen;
+    if(ex){ try{ var q=ex.call(document); if(q&&q.catch) q.catch(function(){}); }catch(e){} }
+  }
+}
+function syncFullscreenUI(){
+  var on=isAppFullscreen();
+  document.documentElement.toggleAttribute('data-fullscreen',on);
+  $$('[data-act="fullscreen"]').forEach(function(b){
+    var withText=b.hasAttribute('data-fs-text');
+    b.innerHTML=icon(on?'fullscreen_exit':'fullscreen')+(withText?'<span> '+(on?'Exit full screen':'Enter full screen')+'</span>':'');
+    b.title=on?'Exit full screen':'Full screen';
+    b.setAttribute('aria-label',on?'Exit full screen':'Enter full screen');
+    b.classList.toggle('fs-on',on);
+  });
+}
+['fullscreenchange','webkitfullscreenchange','MSFullscreenChange'].forEach(function(ev){
+  document.addEventListener(ev,function(){ syncFullscreenUI(); });
+});
+
+/* ---------- in-app full-screen web viewer ("Open in new tab" off) ---------- */
+var viewerTimer=null, viewerUrl='', viewerTitle='', viewerLastFocus=null;
+function openWebViewer(url, title){
+  var href=safeHttpUrl(url);
+  if(!href) return;
+  var dlg=$('#dlg');
+  if(dlg&&dlg.open) closeDialog();
+  var host=webHost(href);
+  viewerUrl=href;
+  viewerTitle=String(title||host||href).trim();
+  if(!S.viewerOpen) viewerLastFocus=document.activeElement;
+  S.viewerOpen=true;
+  clearTimeout(viewerTimer);
+  var root=$('#web-viewer');
+  if(!root) return;
+  root.hidden=false;
+  root.innerHTML=
+    '<div class="wv-bar">'+
+      '<div class="wv-title">'+
+        '<div class="wv-fav" aria-hidden="true">'+esc((host||'?').charAt(0).toUpperCase())+'</div>'+
+        '<div class="wv-t"><b dir="auto">'+esc(viewerTitle)+'</b><span>'+esc(href)+'</span></div>'+
+      '</div>'+
+      '<div class="wv-acts">'+
+        '<button type="button" class="icon-btn" data-act="wv-reload" title="Reload" aria-label="Reload" data-mobile-hide>'+icon('refresh')+'</button>'+
+        '<button type="button" class="icon-btn" data-act="wv-copy" title="Copy link" aria-label="Copy link" data-mobile-hide>'+icon('copy')+'</button>'+
+        '<button type="button" class="icon-btn" data-act="wv-open-tab" title="Open in a new tab" aria-label="Open in a new tab">'+icon('external')+'</button>'+
+        '<button type="button" class="icon-btn" data-act="wv-close" title="Close viewer (Esc)" aria-label="Close viewer">'+icon('x')+'</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="wv-body">'+
+      '<iframe class="wv-frame" id="wv-frame" title="'+esc(viewerTitle)+'" src="'+esc(href)+'" referrerpolicy="no-referrer" allow="clipboard-write; fullscreen"></iframe>'+
+      '<div class="wv-load" id="wv-load">'+icon('loader')+'<b>Loading '+esc(host)+'…</b><span class="wv-note">If this site blocks embedding, open it in a new tab from the top bar.</span></div>'+
+    '</div>';
+  document.body.classList.add('no-scroll');
+  var frame=$('#wv-frame',root);
+  if(frame){
+    frame.addEventListener('load',function(){
+      var l=$('#wv-load'); if(l){ l.classList.add('done'); l.hidden=true; }
+      clearTimeout(viewerTimer);
+    });
+  }
+  viewerTimer=setTimeout(function(){
+    var l=$('#wv-load');
+    if(l){
+      var b=l.querySelector('b'), n=l.querySelector('.wv-note');
+      if(b) b.textContent=host+' is taking a while…';
+      if(n) n.textContent='Some sites refuse to be embedded. You can reload or open this page in a new tab from the top bar.';
+    }
+  },9000);
+  setTimeout(function(){ try{ var b=root.querySelector('[data-act="wv-close"]'); if(b) b.focus(); }catch(e){} },30);
+}
+function reloadWebViewer(){
+  var frame=$('#wv-frame');
+  if(!frame||!viewerUrl) return;
+  var l=$('#wv-load');
+  if(l){ l.hidden=false; l.classList.remove('done'); }
+  frame.src='about:blank';
+  setTimeout(function(){
+    var f=$('#wv-frame');
+    if(f&&S.viewerOpen) f.src=viewerUrl;
+  },40);
+}
+function closeWebViewer(){
+  if(!S.viewerOpen) return;
+  S.viewerOpen=false;
+  clearTimeout(viewerTimer);
+  var root=$('#web-viewer');
+  if(root){ root.hidden=true; root.innerHTML=''; }
+  document.body.classList.remove('no-scroll');
+  try{ if(viewerLastFocus&&viewerLastFocus.focus) viewerLastFocus.focus(); }catch(e){}
+}
+function openExternal(url, title){
+  var href=safeHttpUrl(url);
+  if(!href) return;
+  if(S.settings.newTab!==false){ window.open(href,'_blank','noopener,noreferrer'); return; }
+  openWebViewer(href, title);
+}
+/* Intercept every external link when "Open in new tab" is off. */
+document.addEventListener('click',function(e){
+  if(S.settings.newTab!==false) return;
+  if(e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
+  if(!a || a.hasAttribute('download')) return;
+  var href=a.getAttribute('href')||'';
+  if(!/^https?:\/\//i.test(href)) return;
+  if(a.getAttribute('data-act') && a.getAttribute('data-act')!=='open-ext') return;
+  e.preventDefault();
+  if(e.stopImmediatePropagation) e.stopImmediatePropagation(); else e.stopPropagation();
+  var label=String(a.getAttribute('data-title')||'').trim()||String(a.textContent||'').replace(/\s+/g,' ').trim().slice(0,90);
+  if(!label){ var tt=String(a.getAttribute('title')||'').trim(); if(tt && tt!=='Open page' && tt!=='Open in a new tab' && tt!=='Open result') label=tt; }
+  openWebViewer(href, label||webHost(href));
+},true);
 function copyText(text){
   if(navigator.clipboard && navigator.clipboard.writeText){
     return navigator.clipboard.writeText(text).catch(function(){ return legacyCopy(text); });
@@ -1814,6 +1967,7 @@ function renderHome(view){
       '<a href="#/library">'+icon('library')+'<span class="lbl">Library</span></a>'+
       '<a href="#/stats">'+icon('stats')+'<span class="lbl">Statistics</span></a>'+
       '<button class="icon-btn" data-act="theme" title="Toggle theme" aria-label="Toggle theme">'+themeIcon()+'</button>'+
+      '<button class="icon-btn" data-act="fullscreen" title="Full screen" aria-label="Full screen">'+icon('fullscreen')+'</button>'+
       '<button class="icon-btn" data-act="settings" title="Settings" aria-label="Settings">'+icon('settings')+'</button>'+
     '</div>'+
     '<div class="hero-logo">'+logoSVG('home-logo')+'</div>'+
@@ -1844,6 +1998,7 @@ function renderHome(view){
         '<p class="muted" style="margin-top:12px">Press <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd> to focus the search box. Press <kbd>?</kbd> for all shortcuts.</p>'+
       '</div>'+
     '</div>';
+  syncFullscreenUI();
   updateHomeProgress();
 }
 function updateHomeProgress(){
@@ -2465,7 +2620,11 @@ function settingsDialog(){
         '<select class="select" data-set="pageSize" aria-label="Results per page">'+[10,20,50,100].map(function(n){ return '<option value="'+n+'"'+(st.pageSize===n?' selected':'')+'>'+n+'</option>'; }).join('')+'</select></div>'+
       sw('autocomplete','Autocomplete','Show suggestions while you type.',st.autocomplete!==false)+
       sw('history','Search history','Remember searches on this device.',st.history!==false)+
-      sw('newTab','Open links in a new tab','Open results without leaving the app.',st.newTab!==false)+
+      sw('newTab','Open links in a new tab','On: links open in a new browser tab. Off: links open in a polished full-screen viewer inside the app.',st.newTab!==false)+
+      '<div class="setrow"><div class="t"><b>Full screen</b><span>Hide the browser chrome and use the whole display for the app (shortcut: f).</span></div>'+
+        '<button type="button" class="btn btn-sm" data-act="fullscreen" data-fs-text>'+icon(isAppFullscreen()?'fullscreen_exit':'fullscreen')+'<span> '+(isAppFullscreen()?'Exit full screen':'Enter full screen')+'</span></button></div>'+
+      '<div class="setrow"><div class="t"><b>Reset settings</b><span>Restore the default appearance and behaviour. Your links and saved items are kept.</span></div>'+
+        '<button type="button" class="btn btn-sm" data-act="reset-settings">'+icon('refresh')+'Reset settings</button></div>'+
     '</div>'+
     '<div class="dlg-foot"><button class="btn" data-act="clear-history">'+icon('trash')+'Clear history</button><button class="btn btn-primary" data-act="close-dialog">Done</button></div>');
   $$('[data-theme-btn]').forEach(function(b){ b.classList.toggle('on',b.dataset.themeBtn===st.theme); });
@@ -2480,6 +2639,8 @@ function shortcutsDialog(){
     ['Previous / next page','Alt + ← / Alt + →'],
     ['Move through results','j / k'],
     ['Close a dialog','Esc'],
+    ['Close the in-app web viewer','Esc'],
+    ['Toggle full screen','f'],
     ['Print the detail page','Ctrl + P']
   ];
   openDialog('<div class="dlg-head"><h2>Keyboard shortcuts</h2><button class="icon-btn" data-act="close-dialog" aria-label="Close">'+icon('x')+'</button></div>'+
@@ -2536,6 +2697,27 @@ document.addEventListener('click',async function(e){
         else setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
         break;
       case 'settings': settingsDialog(); break;
+      case 'fullscreen': toggleFullscreen(); break;
+      case 'wv-close': closeWebViewer(); break;
+      case 'wv-reload': reloadWebViewer(); break;
+      case 'wv-copy':
+        if(viewerUrl){ await copyText(viewerUrl); toast('Link copied.'); }
+        break;
+      case 'wv-open-tab':
+        if(viewerUrl) window.open(viewerUrl,'_blank','noopener,noreferrer');
+        break;
+      case 'reset-settings': {
+        var okR=await confirmDialog('Reset settings?','This restores the default theme, page size and link behaviour. Your loaded index, saved links and history are kept.','Reset settings',true);
+        if(okR){
+          S.settings=Object.assign({},DEFAULTS);
+          await idbPut('kv',{k:'settings',v:S.settings}).catch(function(){});
+          setTheme(S.settings.theme||'system');
+          closeDialog();
+          renderRoute();
+          toast('Settings reset to defaults.');
+        }
+        break;
+      }
       case 'advanced': advancedDialog(); break;
       case 'shortcuts': e.preventDefault(); shortcutsDialog(); break;
       case 'close-dialog': closeDialog(); break;
@@ -2587,7 +2769,12 @@ document.addEventListener('click',async function(e){
         location.hash=searchURL(S.query,S.filters,S.scope,S.sort,pg);
         break;
       }
-      case 'open-ext': return;
+      case 'open-ext':
+        if(S.settings.newTab===false && url){
+          e.preventDefault();
+          openExternal(url, el.dataset.title||el.textContent||'');
+        }
+        return;
       case 'details':
         if(url) location.hash='#/link/'+encodeURIComponent(url);
         break;
@@ -2714,6 +2901,7 @@ document.addEventListener('change',function(e){
     saveSetting(key,val2);
     if(key==='autocomplete' && !val2){ $$('[data-searchbox] .suggest').forEach(function(b){ b.hidden=true; }); }
     if(key==='history' && !val2){ S.history=[]; idbPut('kv',{k:'history',v:[]}).catch(function(){}); if(S.route.name==='home') renderRoute(); }
+    if(key==='newTab') toast(val2?'External links open in a new tab.':'External links open in the built-in full-screen viewer.');
     return;
   }
 });
@@ -2760,10 +2948,12 @@ var lastKey='', lastKeyAt=0;
 document.addEventListener('keydown',function(e){
   var tag=(e.target.tagName||'').toLowerCase();
   var typing=tag==='input'||tag==='textarea'||tag==='select'||e.target.isContentEditable;
+  if(e.key==='Escape'&&S.viewerOpen){ e.preventDefault(); closeWebViewer(); return; }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); focusSearch(); return; }
   if(e.key==='/'&&!typing){ e.preventDefault(); focusSearch(); return; }
   if(e.key==='Escape'&&typing){ e.target.blur(); return; }
   if(typing) return;
+  if(e.key==='f'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){ e.preventDefault(); toggleFullscreen(); return; }
   if(e.key==='?'){ e.preventDefault(); shortcutsDialog(); return; }
   if(S.route.name==='search'&&e.altKey&&e.key==='ArrowRight'){
     var r=S.results;
@@ -2849,6 +3039,7 @@ async function boot(){
     var kv=await idbAll('kv'); var map={};
     kv.forEach(function(x){ map[x.k]=x.v; });
     S.settings=Object.assign({},DEFAULTS,map.settings||{});
+    if(S.settings.newTab===undefined) S.settings.newTab=true;
     S.saved=Array.isArray(map.saved)?map.saved:[];
     S.history=Array.isArray(map.history)?map.history:[];
   }catch(err){
