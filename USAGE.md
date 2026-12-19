@@ -1,6 +1,6 @@
 # Copyright, Free-Use Request & Attribution
 
-This page covers the **data** — the fatwa and Q&A records, their metadata and the generated indexes — published in this repository and its Releases. The viewer (`index.html`) is software and is licensed separately under [MIT](./LICENSE).
+This page covers the **data** — the fatwa and Q&A records, their metadata and the generated indexes — published in this repository and its Releases. The web apps ([`index.html`](./index.html) and [`ask-ai.html`](./ask-ai.html)) are software and are licensed separately under [MIT](./LICENSE).
 
 If you are building an app, a website, a chatbot or a research pipeline on this corpus, this is the one page to read.
 
@@ -10,7 +10,7 @@ If you are building an app, a website, a chatbot or a research pipeline on this 
 | --- | --- | --- |
 | Fatwa texts, questions and answers | Each issuing institution and scholar | © their respective institutions, all rights reserved |
 | This compilation — selection, ordering, de-duplication, normalisation, schema, page titles, statistics | The compiler of this corpus | **CC BY-NC-SA 4.0** |
-| `index.html` viewer | The compiler | **MIT** |
+| [`index.html`](./index.html) & [`ask-ai.html`](./ask-ai.html) web apps | The compiler | **MIT** |
 
 Nothing here transfers ownership of the fatwa texts. They are redistributed free of charge, for non-commercial education and research, with attribution to each institution.
 
